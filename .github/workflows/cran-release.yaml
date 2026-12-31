@@ -1,0 +1,326 @@
+# Everything before a CRAN submission, on GitHub. Runs on every push, but goes on only when the
+# version in DESCRIPTION is higher than on CRAN.
+#
+#   plan        compares the versions and finds out what has to be checked
+#   build       builds the package once: all other jobs check this file, and this file is
+#               the one to upload
+#   check       R CMD check --as-cran on Linux, Windows and macOS (R-devel and the current R)
+#   links       all links (README, DESCRIPTION, NEWS, help pages, vignettes)
+#   revdep      R CMD check of the CRAN packages that use this package, old against new version
+#   ready       summary of the run; if all is fine, a public PRE-RELEASE (tag v<version>) with the
+#               package and the text for CRAN's comment field
+#
+# When the version is on CRAN, cran-accepted.yaml turns the pre-release into a normal release. If
+# CRAN does not accept it: push a higher version. The old pre-release stays, with a note.
+# The package has no compiled code, so there are no jobs with sanitizers and valgrind. A package
+# without dependents skips the job 'revdep'.
+# The scripts are in .github/cran/ and .github/revdep/
+
+name: cran-release
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Run all checks also when CRAN has this version (no release is made)"
+        type: boolean
+        default: false
+      allow-dependents:
+        description: "Make the release also with new problems in dependent packages (their maintainers were informed)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cran-release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      package: ${{ steps.plan.outputs.package }}
+      version: ${{ steps.plan.outputs.version }}
+      cran_version: ${{ steps.plan.outputs.cran_version }}
+      release: ${{ steps.plan.outputs.release }}
+      run: ${{ steps.plan.outputs.run }}
+      compiled: ${{ steps.plan.outputs.compiled }}
+      dependents: ${{ steps.revdep.outputs.dependents }}
+      groups: ${{ steps.revdep.outputs.groups }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+
+      - name: Install jsonlite
+        run: install.packages("jsonlite")
+        shell: Rscript {0}
+
+      - name: Compare the version with CRAN
+        id: plan
+        env:
+          CRAN_RELEASE_FORCE: ${{ inputs.force }}
+        run: Rscript .github/cran/plan.R
+
+      - name: Find the dependents on CRAN
+        id: revdep
+        if: steps.plan.outputs.run == 'true' && steps.plan.outputs.cran_version != ''
+        env:
+          REVDEP_GROUP_SIZE: "4"
+        run: Rscript .github/revdep/plan.R
+
+  build:
+    needs: plan
+    if: needs.plan.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      GITHUB_PAT: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: r-lib/actions/setup-pandoc@v2
+
+      - uses: r-lib/actions/setup-r@v2     # the current release of R, as CRAN asks for
+        with:
+          use-public-rspm: true
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          needs: build
+
+      - name: Tools that compress the vignettes
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq qpdf ghostscript
+
+      - name: Build the package from the committed files only
+        run: |
+          mkdir -p "$RUNNER_TEMP/source" dist
+          git archive HEAD | tar -x -C "$RUNNER_TEMP/source"
+          cd dist
+          R CMD build --compact-vignettes=gs+qpdf "$RUNNER_TEMP/source"
+          FILE=$(ls ./*.tar.gz)
+          SIZE=$(stat -c %s "$FILE")
+          echo "$FILE: $((SIZE / 1024)) KB"
+          if [ "$SIZE" -gt 10485760 ]; then echo "::warning::The package is larger than 10 MB, the limit in the CRAN policy"; fi
+          {
+            echo "### Content of ${FILE#./} ($((SIZE / 1024)) KB)"
+            echo
+            echo "| At the top level | Files |"
+            echo "|---|---|"
+            tar -tzf "$FILE" | grep -v '/$' | cut -d/ -f2 | sort | uniq -c | awk '{print "| " $2 " | " $1 " |"}'
+            echo
+            echo "<details><summary>All files</summary>"
+            echo
+            echo '```'
+            tar -tzf "$FILE"
+            echo '```'
+            echo
+            echo "</details>"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  check:
+    needs: [plan, build]
+    runs-on: ${{ matrix.config.os }}
+    name: check ${{ matrix.config.label }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        config:
+          # full: also the PDF manual and the checks that CRAN does on incoming packages
+          - {label: "Linux, R-devel", os: ubuntu-latest, r: devel, http-user-agent: release, full: "true"}
+          # all-tests: also the tests that CRAN skips. They need Python and 'thefuzz', which
+          # 'reticulate' installs
+          - {label: "Linux, R release, with the Python tests", os: ubuntu-latest, r: release, full: "false", all-tests: "true"}
+          - {label: "Windows, R-devel", os: windows-latest, r: devel, full: "false"}
+          - {label: "Windows, R release", os: windows-latest, r: release, full: "false"}
+          - {label: "macOS, R release", os: macos-latest, r: release, full: "false"}
+    env:
+      GITHUB_PAT: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: r-lib/actions/setup-pandoc@v2
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: ${{ matrix.config.r }}
+          http-user-agent: ${{ matrix.config.http-user-agent }}
+          use-public-rspm: true
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          extra-packages: any::rcmdcheck, any::jsonlite, any::xml2, any::curl
+          needs: check
+
+      - name: Tools for the PDF and HTML manual
+        if: matrix.config.full == 'true'
+        run: >
+          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends
+          texlive-latex-base texlive-latex-recommended texlive-latex-extra
+          texlive-fonts-recommended texlive-fonts-extra texinfo tidy qpdf
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: package
+          path: dist
+
+      - name: R CMD check --as-cran
+        env:
+          CHECK_LABEL: ${{ matrix.config.label }}
+          CHECK_FULL: ${{ matrix.config.full }}
+          CHECK_ALL_TESTS: ${{ matrix.config.all-tests }}
+        run: Rscript .github/cran/check.R
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: results-check-${{ strategy.job-index }}
+          path: check-results/
+          if-no-files-found: ignore
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: logs-check-${{ strategy.job-index }}
+          path: check/
+          if-no-files-found: ignore
+
+  links:
+    needs: [plan, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GITHUB_PAT: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: r-lib/actions/setup-pandoc@v2
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          packages: any::urlchecker, any::jsonlite, any::xml2
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: package
+          path: dist
+
+      - name: Check the links
+        run: Rscript .github/cran/links.R
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: results-links
+          path: check-results/
+          if-no-files-found: ignore
+
+  revdep:
+    needs: [plan, build]
+    if: needs.plan.outputs.dependents != ''
+    runs-on: ubuntu-latest
+    name: dependents ${{ matrix.packages }}
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.groups) }}
+    env:
+      REVDEP_PACKAGES: ${{ matrix.packages }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false   # the code of other packages runs in this job
+
+      - uses: r-lib/actions/setup-pandoc@v2
+
+      # R-devel with the binary packages of the R release: compiling everything takes hours
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: devel
+          http-user-agent: release
+          use-public-rspm: true
+
+      - name: Install the packages that the dependents need
+        run: Rscript .github/revdep/install.R
+
+      - name: Check the dependents with the CRAN version and with this commit
+        run: Rscript .github/revdep/check.R
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: results-revdep-${{ matrix.group }}
+          path: revdep-results/
+          if-no-files-found: ignore
+
+  ready:
+    needs: [plan, build, check, links, revdep]
+    if: ${{ !cancelled() && needs.plan.outputs.run == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write        # for the pre-release
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+
+      - name: Install jsonlite
+        run: install.packages("jsonlite")
+        shell: Rscript {0}
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: results-*
+          path: results
+
+      - uses: actions/download-artifact@v8
+        if: needs.build.result == 'success'
+        with:
+          name: package
+          path: dist
+
+      - name: Summary and texts
+        id: ready
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          PACKAGE: ${{ needs.plan.outputs.package }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          CRAN_VERSION: ${{ needs.plan.outputs.cran_version }}
+          RELEASE: ${{ needs.plan.outputs.release }}
+          COMPILED: ${{ needs.plan.outputs.compiled }}
+          DEPENDENTS: ${{ needs.plan.outputs.dependents }}
+          ALLOW_DEPENDENTS: ${{ inputs.allow-dependents }}
+        run: Rscript .github/cran/ready.R
+
+      - name: Pre-release
+        if: steps.ready.outputs.create == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PACKAGE: ${{ needs.plan.outputs.package }}
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: bash .github/cran/release.sh

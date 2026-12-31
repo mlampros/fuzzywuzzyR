@@ -9,3 +9,6 @@ check_availability()
 \description{
 This function checks if all relevant python modules are available
 }
+\details{
+If no Python configuration was selected, then \code{reticulate} installs the required modules in a temporary Python environment the first time that Python is used (see \code{\link[reticulate]{py_require}})
+}

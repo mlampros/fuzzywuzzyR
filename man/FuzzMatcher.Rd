@@ -13,13 +13,11 @@ Fuzzy character string matching ( ratios )
 Fuzzy character string matching ( ratios )
 }
 \details{
-the \emph{decoding} parameter is useful in case of non-ascii character strings. If this parameter is not NULL then the \emph{force_ascii} parameter (if applicable) is internally set to FALSE. Decoding applies only to python 2 configurations, as in python 3 character strings are decoded to unicode by default.
-
 the \emph{Partial_token_set_ratio} method works in the following way : 1. Find all alphanumeric tokens in each string, 2. treat them as a set, 3. construct two strings of the form, <sorted_intersection><sorted_remainder>, 4. take ratios of those two strings, 5. controls for unordered partial matches (HERE partial match is TRUE)
 
 the \emph{Partial_token_sort_ratio} method returns the ratio of the most similar substring as a number between 0 and 100 but sorting the token before comparing.
 
-the \emph{Ratio} method returns a ration in form of an integer value based on a SequenceMatcher-like class, which is built on top of the Levenshtein package (https://github.com/miohtama/python-Levenshtein)
+the \emph{Ratio} method returns a ration in form of an integer value based on the normalized Indel similarity of the 'rapidfuzz' python package (https://github.com/rapidfuzz/RapidFuzz), which 'thefuzz' uses
 
 the \emph{QRATIO} method performs a quick ratio comparison between two strings. Runs full_process from utils on both strings. Short circuits if either of the strings is empty after processing.
 
@@ -133,7 +131,7 @@ try({
 }, silent=TRUE)
 }
 \references{
-https://github.com/seatgeek/fuzzywuzzy/blob/master/fuzzywuzzy/fuzz.py, https://docs.python.org/3/library/codecs.html#standard-encodings
+https://github.com/seatgeek/thefuzz/blob/master/thefuzz/fuzz.py
 }
 \section{Methods}{
 \subsection{Public methods}{
@@ -163,7 +161,7 @@ https://github.com/seatgeek/fuzzywuzzy/blob/master/fuzzywuzzy/fuzz.py, https://d
 \subsection{Arguments}{
 \if{html}{\out{<div class="arguments">}}
 \describe{
-\item{\code{decoding}}{either NULL or a character string. If not NULL then the \emph{decoding} parameter takes one of the standard python encodings (such as 'utf-8'). See the \emph{details} and \emph{references} link for more information.}
+\item{\code{decoding}}{either NULL or a character string. This parameter has no effect and is kept so that existing code continues to work (it applied only to Python 2)}
 }
 \if{html}{\out{</div>}}
 }

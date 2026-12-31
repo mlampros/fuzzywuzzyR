@@ -2,64 +2,15 @@
 
 #' This function checks if all relevant python modules are available
 #'
+#' @details
+#' If no Python configuration was selected, then \code{reticulate} installs the required modules in a temporary Python environment the first time that Python is used (see \code{\link[reticulate]{py_require}})
+#'
 #' @export
 
 check_availability = function() {
 
-  builtins_av = fuzz = util_av = dif_av = extr_av = NULL
-
-  try({
-    builtins_av = reticulate::import_builtins(convert = FALSE)                      # 'buildins' are used in non-ascii languages (see issue https://github.com/mlampros/fuzzywuzzyR/issues/3) where the R-function accepts a python object as input [ convert = FALSE ]
-  }, silent=TRUE)
-
-  try({
-    fuzz = reticulate::import("fuzzywuzzy.fuzz", delay_load = TRUE)              # delay load foo module ( will only be loaded when accessed via $ )
-  }, silent=TRUE)
-
-  try({
-    util_av = reticulate::import("fuzzywuzzy.utils", delay_load = TRUE)
-  }, silent=TRUE)
-
-  try({
-    dif_av = reticulate::import("difflib", delay_load = TRUE)
-  }, silent=TRUE)
-
-  try({
-    extr_av = reticulate::import("fuzzywuzzy.process", delay_load = TRUE)
-  }, silent=TRUE)
-
-
-  if (any(c(is.null(builtins_av), is.null(fuzz), is.null(util_av), is.null(dif_av), is.null(extr_av)))) {
-    FALSE
-  }
-  else {
-    TRUE
-  }
+  all(vapply(c("thefuzz", "difflib"), function(x) isTRUE(try(reticulate::py_module_available(x), silent = TRUE)), logical(1)))
 }
-
-
-
-
-#' This function returns TRUE if python2 is installed and used in the OS
-#'
-#' @keywords internal
-
-is_python2 = function() {
-
-  vers = NULL
-
-  try({
-    vers <- reticulate::py_config()
-  }, silent=TRUE)
-
-  if (!is.null(vers)) {
-    vers = (as.numeric(vers$version) < 3)
-  }
-
-  return(vers)
-}
-
-
 
 
 #' Character string sequence matching
@@ -269,7 +220,7 @@ GetCloseMatches = function(string = NULL, sequence_strings = NULL, n = 3L, cutof
 #' Fuzzy character string matching ( ratios )
 #'
 #'
-#' @param decoding either NULL or a character string. If not NULL then the \emph{decoding} parameter takes one of the standard python encodings (such as 'utf-8'). See the \emph{details} and \emph{references} link for more information.
+#' @param decoding either NULL or a character string. This parameter has no effect and is kept so that existing code continues to work (it applied only to Python 2)
 #' @param string1 a character string.
 #' @param string2 a character string.
 #' @param force_ascii allow only ASCII characters (force convert to ascii)
@@ -277,13 +228,11 @@ GetCloseMatches = function(string = NULL, sequence_strings = NULL, n = 3L, cutof
 #' @export
 #' @details
 #'
-#' the \emph{decoding} parameter is useful in case of non-ascii character strings. If this parameter is not NULL then the \emph{force_ascii} parameter (if applicable) is internally set to FALSE. Decoding applies only to python 2 configurations, as in python 3 character strings are decoded to unicode by default.
-#'
 #' the \emph{Partial_token_set_ratio} method works in the following way : 1. Find all alphanumeric tokens in each string, 2. treat them as a set, 3. construct two strings of the form, <sorted_intersection><sorted_remainder>, 4. take ratios of those two strings, 5. controls for unordered partial matches (HERE partial match is TRUE)
 #'
 #' the \emph{Partial_token_sort_ratio} method returns the ratio of the most similar substring as a number between 0 and 100 but sorting the token before comparing.
 #'
-#' the \emph{Ratio} method returns a ration in form of an integer value based on a SequenceMatcher-like class, which is built on top of the Levenshtein package (https://github.com/miohtama/python-Levenshtein)
+#' the \emph{Ratio} method returns a ration in form of an integer value based on the normalized Indel similarity of the 'rapidfuzz' python package (https://github.com/rapidfuzz/RapidFuzz), which 'thefuzz' uses
 #'
 #' the \emph{QRATIO} method performs a quick ratio comparison between two strings. Runs full_process from utils on both strings. Short circuits if either of the strings is empty after processing.
 #'
@@ -304,7 +253,7 @@ GetCloseMatches = function(string = NULL, sequence_strings = NULL, n = 3L, cutof
 #'
 #' the \emph{Token_set_ratio} method works in the following way : 1. Find all alphanumeric tokens in each string, 2. treat them as a set, 3. construct two strings of the form, <sorted_intersection><sorted_remainder>, 4. take ratios of those two strings, 5. controls for unordered partial matches (HERE partial match is FALSE)
 #'
-#' @references  https://github.com/seatgeek/fuzzywuzzy/blob/master/fuzzywuzzy/fuzz.py, https://docs.python.org/3/library/codecs.html#standard-encodings
+#' @references  https://github.com/seatgeek/thefuzz/blob/master/thefuzz/fuzz.py
 #' @docType class
 #' @importFrom R6 R6Class
 #' @import reticulate
@@ -433,23 +382,6 @@ FuzzMatcher <- R6::R6Class("FuzzMatcher",
 
                                  if (!is.logical(full_process)) stop("the 'full_process' parameter should be of type boolean", call. = F)
 
-                                 if (!is.null(self$decoding)) {
-
-                                   py_vers = is_python2()
-
-                                   if (!is.null(py_vers)) {
-
-                                     if (py_vers) {
-
-                                       string1 <- BUILTINS$str(string1)$decode(self$decoding)
-
-                                       string2 <- BUILTINS$str(string2)$decode(self$decoding)
-
-                                       force_ascii = FALSE                                       # in case of 'decoding != NULL' force_ascii = FALSE
-                                     }
-                                   }
-                                 }
-
                                  return(FUZZ$partial_token_set_ratio(string1, string2, force_ascii, full_process))
                                },
 
@@ -466,23 +398,6 @@ FuzzMatcher <- R6::R6Class("FuzzMatcher",
 
                                  if (!is.logical(full_process)) stop("the 'full_process' parameter should be of type boolean", call. = F)
 
-                                 if (!is.null(self$decoding)) {
-
-                                   py_vers = is_python2()
-
-                                   if (!is.null(py_vers)) {
-
-                                     if (py_vers) {
-
-                                       string1 <- BUILTINS$str(string1)$decode(self$decoding)
-
-                                       string2 <- BUILTINS$str(string2)$decode(self$decoding)
-
-                                       force_ascii = FALSE                                       # in case of 'decoding != NULL' force_ascii = FALSE
-                                     }
-                                   }
-                                 }
-
                                  return(FUZZ$partial_token_sort_ratio(string1, string2, force_ascii, full_process))
                                },
 
@@ -493,21 +408,6 @@ FuzzMatcher <- R6::R6Class("FuzzMatcher",
                                  if (!inherits(string1, c('character', 'vector')) || !inherits(string2, c('character', 'vector'))) {
 
                                    stop("both parameters 'string1' and 'string2' should be of type character string", call. = F)
-                                 }
-
-                                 if (!is.null(self$decoding)) {
-
-                                   py_vers = is_python2()
-
-                                   if (!is.null(py_vers)) {
-
-                                     if (py_vers) {
-
-                                       string1 <- BUILTINS$str(string1)$decode(self$decoding)
-
-                                       string2 <- BUILTINS$str(string2)$decode(self$decoding)
-                                     }
-                                   }
                                  }
 
                                  return(FUZZ$ratio(string1, string2))
@@ -524,23 +424,6 @@ FuzzMatcher <- R6::R6Class("FuzzMatcher",
 
                                  if (!is.logical(force_ascii)) stop("the 'force_ascii' parameter should be of type boolean", call. = F)
 
-                                 if (!is.null(self$decoding)) {
-
-                                   py_vers = is_python2()
-
-                                   if (!is.null(py_vers)) {
-
-                                     if (py_vers) {
-
-                                       string1 <- BUILTINS$str(string1)$decode(self$decoding)
-
-                                       string2 <- BUILTINS$str(string2)$decode(self$decoding)
-
-                                       force_ascii = FALSE                                       # in case of 'decoding != NULL' force_ascii = FALSE
-                                     }
-                                   }
-                                 }
-
                                  return(FUZZ$QRatio(string1, string2, force_ascii))
                                },
 
@@ -555,23 +438,6 @@ FuzzMatcher <- R6::R6Class("FuzzMatcher",
 
                                  if (!is.logical(force_ascii)) stop("the 'force_ascii' parameter should be of type boolean", call. = F)
 
-                                 if (!is.null(self$decoding)) {
-
-                                   py_vers = is_python2()
-
-                                   if (!is.null(py_vers)) {
-
-                                     if (py_vers) {
-
-                                       string1 <- BUILTINS$str(string1)$decode(self$decoding)
-
-                                       string2 <- BUILTINS$str(string2)$decode(self$decoding)
-
-                                       force_ascii = FALSE                                       # in case of 'decoding != NULL' force_ascii = FALSE
-                                     }
-                                   }
-                                 }
-
                                  return(FUZZ$WRatio(string1, string2, force_ascii))
                                },
 
@@ -584,21 +450,6 @@ FuzzMatcher <- R6::R6Class("FuzzMatcher",
                                    stop("both parameters 'string1' and 'string2' should be of type character string", call. = F)
                                  }
 
-                                 if (!is.null(self$decoding)) {
-
-                                   py_vers = is_python2()
-
-                                   if (!is.null(py_vers)) {
-
-                                     if (py_vers) {
-
-                                       string1 <- BUILTINS$str(string1)$decode(self$decoding)
-
-                                       string2 <- BUILTINS$str(string2)$decode(self$decoding)
-                                     }
-                                   }
-                                 }
-
                                  return(FUZZ$UWRatio(string1, string2))
                                },
 
@@ -609,21 +460,6 @@ FuzzMatcher <- R6::R6Class("FuzzMatcher",
                                  if (!inherits(string1, c('character', 'vector')) || !inherits(string2, c('character', 'vector'))) {
 
                                    stop("both parameters 'string1' and 'string2' should be of type character string", call. = F)
-                                 }
-
-                                 if (!is.null(self$decoding)) {
-
-                                   py_vers = is_python2()
-
-                                   if (!is.null(py_vers)) {
-
-                                     if (py_vers) {
-
-                                       string1 <- BUILTINS$str(string1)$decode(self$decoding)
-
-                                       string2 <- BUILTINS$str(string2)$decode(self$decoding)
-                                     }
-                                   }
                                  }
 
                                  return(FUZZ$UQRatio(string1, string2))
@@ -642,23 +478,6 @@ FuzzMatcher <- R6::R6Class("FuzzMatcher",
 
                                  if (!is.logical(full_process)) stop("the 'full_process' parameter should be of type boolean", call. = F)
 
-                                 if (!is.null(self$decoding)) {
-
-                                   py_vers = is_python2()
-
-                                   if (!is.null(py_vers)) {
-
-                                     if (py_vers) {
-
-                                       string1 <- BUILTINS$str(string1)$decode(self$decoding)
-
-                                       string2 <- BUILTINS$str(string2)$decode(self$decoding)
-
-                                       force_ascii = FALSE                                       # in case of 'decoding != NULL' force_ascii = FALSE
-                                     }
-                                   }
-                                 }
-
                                  return(FUZZ$token_sort_ratio(string1, string2, force_ascii, full_process))
                                },
 
@@ -669,21 +488,6 @@ FuzzMatcher <- R6::R6Class("FuzzMatcher",
                                  if (!inherits(string1, c('character', 'vector')) || !inherits(string2, c('character', 'vector'))) {
 
                                    stop("both parameters 'string1' and 'string2' should be of type character string", call. = F)
-                                 }
-
-                                 if (!is.null(self$decoding)) {
-
-                                   py_vers = is_python2()
-
-                                   if (!is.null(py_vers)) {
-
-                                     if (py_vers) {
-
-                                       string1 <- BUILTINS$str(string1)$decode(self$decoding)
-
-                                       string2 <- BUILTINS$str(string2)$decode(self$decoding)
-                                     }
-                                   }
                                  }
 
                                  return(FUZZ$partial_ratio(string1, string2))
@@ -702,23 +506,6 @@ FuzzMatcher <- R6::R6Class("FuzzMatcher",
 
                                  if (!is.logical(full_process)) stop("the 'full_process' parameter should be of type boolean", call. = F)
 
-                                 if (!is.null(self$decoding)) {
-
-                                   py_vers = is_python2()
-
-                                   if (!is.null(py_vers)) {
-
-                                     if (py_vers) {
-
-                                       string1 <- BUILTINS$str(string1)$decode(self$decoding)
-
-                                       string2 <- BUILTINS$str(string2)$decode(self$decoding)
-
-                                       force_ascii = FALSE                                       # in case of 'decoding != NULL' force_ascii = FALSE
-                                     }
-                                   }
-                                 }
-
                                  return(FUZZ$token_set_ratio(string1, string2, force_ascii, full_process))
                                }
                        )
@@ -728,7 +515,7 @@ FuzzMatcher <- R6::R6Class("FuzzMatcher",
 #' Utility functions
 #'
 #'
-#' @param decoding either NULL or a character string. If not NULL then the \emph{decoding} parameter takes one of the standard python encodings (such as 'utf-8'). See the \emph{details} and \emph{references} link for more information (in this class it applies only to the \emph{Full_process} function)
+#' @param decoding either NULL or a character string. This parameter has no effect and is kept so that existing code continues to work (it applied only to Python 2)
 #' @param string  a character string.
 #' @param string1 a character string.
 #' @param string2 a character string.
@@ -737,8 +524,6 @@ FuzzMatcher <- R6::R6Class("FuzzMatcher",
 #' @param n a float number
 #' @export
 #' @details
-#'
-#' the \emph{decoding} parameter is useful in case of non-ascii character strings. If this parameter is not NULL then the \emph{force_ascii} parameter (if applicable) is internally set to FALSE. Decoding applies only to python 2 configurations, as in python 3 character strings are decoded to unicode by default.
 #'
 #' the \emph{Full_process} processes a string by : 1. removing all but letters and numbers, 2. trim whitespace, 3. force to lower case and 4. if force_ascii == TRUE, force convert to ascii
 #'
@@ -754,7 +539,7 @@ FuzzMatcher <- R6::R6Class("FuzzMatcher",
 #'
 #' Some of the utils functions are used as secondary methods in the \emph{FuzzExtract} class. See the examples of the \emph{FuzzExtract} class for more details.
 #'
-#' @references  https://github.com/seatgeek/fuzzywuzzy/blob/master/fuzzywuzzy/utils.py, https://docs.python.org/3/library/codecs.html#standard-encodings
+#' @references  https://github.com/seatgeek/thefuzz/blob/master/thefuzz/utils.py
 #' @docType class
 #' @importFrom R6 R6Class
 #' @import reticulate
@@ -859,21 +644,6 @@ FuzzUtils <- R6::R6Class("FuzzUtils",
 
                                if (!is.logical(force_ascii)) stop("the 'force_ascii' parameter should be of type boolean", call. = F)
 
-                               if (!is.null(decoding)) {
-
-                                 py_vers = is_python2()
-
-                                 if (!is.null(py_vers)) {
-
-                                   if (py_vers) {
-
-                                     string <- BUILTINS$str(string)$decode(decoding)
-
-                                     force_ascii = FALSE                                       # in case of 'decoding != NULL' force_ascii = FALSE
-                                   }
-                                 }
-                               }
-
                                return(UTILS$full_process(string, force_ascii))
                              },
 
@@ -881,7 +651,7 @@ FuzzUtils <- R6::R6Class("FuzzUtils",
 
                                if (!inherits(n, c('double', 'numeric', 'integer'))) { stop("the 'n' parameter should be of type numeric", call. = F) }
 
-                               return(UTILS$intr(n))
+                               return(as.integer(round(n)))
                              },
 
                              Make_type_consistent = function(string1 = NULL, string2 = NULL) {
@@ -893,13 +663,13 @@ FuzzUtils <- R6::R6Class("FuzzUtils",
                                  stop("both parameters 'string1' and 'string2' should be of type character string", call. = F)
                                }
 
-                               return(UTILS$make_type_consistent(string1, string2))
+                               return(list(string1, string2))
                              },
 
 
                              Asciidammit = function(input = NULL) {
 
-                               return(UTILS$asciidammit(input))
+                               return(UTILS$ascii_only(BUILTINS$str(input)))
                              },
 
 
@@ -912,7 +682,7 @@ FuzzUtils <- R6::R6Class("FuzzUtils",
                                  stop("the 'string' parameter should be of type character string", call. = F)
                                }
 
-                               return(UTILS$asciionly(string))
+                               return(UTILS$ascii_only(string))
                              },
 
 
@@ -925,7 +695,7 @@ FuzzUtils <- R6::R6Class("FuzzUtils",
                                  stop("the 'string' parameter should be of type character string", call. = F)
                                }
 
-                               return(UTILS$validate_string(string))
+                               return(length(string) > 1 || isTRUE(nzchar(string)))
                              }
                            )
 )
@@ -960,7 +730,7 @@ check_scorer = function(scorer, DECODING) {
 #' Fuzzy extraction from a sequence
 #'
 #'
-#' @param decoding either NULL or a character string. If not NULL then the \emph{decoding} parameter takes one of the standard python encodings (such as 'utf-8'). See the \emph{details} and \emph{references} link for more information.
+#' @param decoding either NULL or a character string. This parameter has no effect and is kept so that existing code continues to work (it applied only to Python 2)
 #' @param string  a character string.
 #' @param sequence_strings a character string vector
 #' @param contains_dupes a vector of strings that we would like to dedupe
@@ -971,8 +741,6 @@ check_scorer = function(scorer, DECODING) {
 #' @param threshold the numerical value (0, 100) point at which we expect to find duplicates. Defaults to 70 out of 100
 #' @export
 #' @details
-#'
-#' the \emph{decoding} parameter is useful in case of non-ascii character strings. If this parameter is not NULL then the \emph{force_ascii} parameter (if applicable) is internally set to FALSE. Decoding applies only to python 2 configurations, as in python 3 character strings are decoded to unicode by default.
 #'
 #' the \emph{Extract} method selects the best match of a character string vector. It returns a list with the match and it's score.
 #'
@@ -987,7 +755,7 @@ check_scorer = function(scorer, DECODING) {
 #' It breaks string length ties on an alphabetical sort. Note: as the threshold DECREASES the number of duplicates that are found INCREASES. This means that the returned deduplicated list will likely be shorter.
 #' Raise the threshold for fuzzy_dedupe to be less sensitive.
 #'
-#' @references  https://github.com/seatgeek/fuzzywuzzy/blob/master/fuzzywuzzy/process.py, https://docs.python.org/3/library/codecs.html#standard-encodings
+#' @references  https://github.com/seatgeek/thefuzz/blob/master/thefuzz/process.py
 #' @docType class
 #' @importFrom R6 R6Class
 #' @import reticulate
@@ -1117,21 +885,6 @@ FuzzExtract <- R6::R6Class("FuzzExtract",
 
                                limit = as.integer(limit)
 
-                               if (!is.null(self$decoding)) {
-
-                                 py_vers = is_python2()
-
-                                 if (!is.null(py_vers)) {
-
-                                   if (py_vers) {
-
-                                     string <- BUILTINS$str(string)$decode(self$decoding)
-
-                                     sequence_strings = unlist(lapply(1:length(sequence_strings), function(item) BUILTINS$str(sequence_strings[item])$decode(self$decoding)))    # add parallelization in case of big vectors [ if requested ]
-                                   }
-                                 }
-                               }
-
                                tmp = EXTRACT$extract(string, sequence_strings, processor, tmp_sc, limit)
 
                                return(tmp)
@@ -1161,21 +914,6 @@ FuzzExtract <- R6::R6Class("FuzzExtract",
 
                                score_cutoff = as.integer(score_cutoff)
 
-                               if (!is.null(self$decoding)) {
-
-                                 py_vers = is_python2()
-
-                                 if (!is.null(py_vers)) {
-
-                                   if (py_vers) {
-
-                                     string <- BUILTINS$str(string)$decode(self$decoding)
-
-                                     sequence_strings = unlist(lapply(1:length(sequence_strings), function(item) BUILTINS$str(sequence_strings[item])$decode(self$decoding)))       # add parallelization in case of big vectors [ if requested ]
-                                   }
-                                 }
-                               }
-
                                tmp = EXTRACT$extractBests(string, sequence_strings, processor, tmp_sc, score_cutoff, limit)
 
                                return(tmp)
@@ -1201,21 +939,6 @@ FuzzExtract <- R6::R6Class("FuzzExtract",
                                if (!inherits(score_cutoff, c('numeric', 'integer'))) { stop("the 'score_cutoff' parameter should be of type integer", call. = F) }
 
                                score_cutoff = as.integer(score_cutoff)
-
-                               if (!is.null(self$decoding)) {
-
-                                 py_vers = is_python2()
-
-                                 if (!is.null(py_vers)) {
-
-                                   if (py_vers) {
-
-                                     string <- BUILTINS$str(string)$decode(self$decoding)
-
-                                     sequence_strings = unlist(lapply(1:length(sequence_strings), function(item) BUILTINS$str(sequence_strings[item])$decode(self$decoding)))       # add parallelization in case of big vectors [ if requested ]
-                                   }
-                                 }
-                               }
 
                                iter_gen = EXTRACT$extractWithoutOrder(string, sequence_strings, processor, tmp_sc, score_cutoff)           # iterator-generator use the iterate() function to traverse
 
@@ -1245,21 +968,6 @@ FuzzExtract <- R6::R6Class("FuzzExtract",
 
                                score_cutoff = as.integer(score_cutoff)
 
-                               if (!is.null(self$decoding)) {
-
-                                 py_vers = is_python2()
-
-                                 if (!is.null(py_vers)) {
-
-                                   if (py_vers) {
-
-                                     string <- BUILTINS$str(string)$decode(self$decoding)
-
-                                     sequence_strings = unlist(lapply(1:length(sequence_strings), function(item) BUILTINS$str(sequence_strings[item])$decode(self$decoding)))       # add parallelization in case of big vectors [ if requested ]
-                                   }
-                                 }
-                               }
-
                                tmp = EXTRACT$extractOne(string, sequence_strings, processor, tmp_sc, score_cutoff)
 
                                return(tmp)
@@ -1279,19 +987,6 @@ FuzzExtract <- R6::R6Class("FuzzExtract",
                                if (!inherits(threshold, c('numeric', 'integer'))) { stop("the 'threshold' parameter should be of type integer", call. = F) }
 
                                threshold = as.integer(threshold)
-
-                               if (!is.null(self$decoding)) {
-
-                                 py_vers = is_python2()
-
-                                 if (!is.null(py_vers)) {
-
-                                   if (py_vers) {
-
-                                     contains_dupes = unlist(lapply(1:length(contains_dupes), function(item) BUILTINS$str(contains_dupes[item])$decode(self$decoding)))       # add parallelization in case of big vectors [ if requested ]
-                                   }
-                                 }
-                               }
 
                                tmp = EXTRACT$dedupe(contains_dupes, threshold, tmp_sc)
 

@@ -2,3 +2,10 @@ inst/doc
 .Rproj.user
 docs/
 .Rhistory
+.claude/
+CLAUDE.md
+.code/
+.RData
+.Renviron
+.vscode/
+*.Rproj

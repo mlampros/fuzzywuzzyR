@@ -10,7 +10,7 @@ vignette: >
 ---
 
 
-I recently released an (other one) R package on CRAN - **fuzzywuzzyR** - which ports the [fuzzywuzzy](https://github.com/seatgeek/fuzzywuzzy) python library in R. "fuzzywuzzy does fuzzy string matching by using the Levenshtein Distance to calculate the differences between sequences (of character strings)." <br> 
+I recently released an (other one) R package on CRAN - **fuzzywuzzyR** - which ports the [thefuzz](https://github.com/seatgeek/thefuzz) python library (previously *fuzzywuzzy*) in R. "It does fuzzy string matching by using the Levenshtein Distance to calculate the differences between sequences (of character strings)." <br> 
 
 <br>
 

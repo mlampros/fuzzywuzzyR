@@ -13,8 +13,6 @@ Utility functions
 Utility functions
 }
 \details{
-the \emph{decoding} parameter is useful in case of non-ascii character strings. If this parameter is not NULL then the \emph{force_ascii} parameter (if applicable) is internally set to FALSE. Decoding applies only to python 2 configurations, as in python 3 character strings are decoded to unicode by default.
-
 the \emph{Full_process} processes a string by : 1. removing all but letters and numbers, 2. trim whitespace, 3. force to lower case and 4. if force_ascii == TRUE, force convert to ascii
 
 the \emph{INTR} method returns a correctly rounded integer
@@ -102,7 +100,7 @@ try({
 }, silent=TRUE)
 }
 \references{
-https://github.com/seatgeek/fuzzywuzzy/blob/master/fuzzywuzzy/utils.py, https://docs.python.org/3/library/codecs.html#standard-encodings
+https://github.com/seatgeek/thefuzz/blob/master/thefuzz/utils.py
 }
 \section{Methods}{
 \subsection{Public methods}{
@@ -141,7 +139,7 @@ https://github.com/seatgeek/fuzzywuzzy/blob/master/fuzzywuzzy/utils.py, https://
 
 \item{\code{force_ascii}}{allow only ASCII characters (force convert to ascii)}
 
-\item{\code{decoding}}{either NULL or a character string. If not NULL then the \emph{decoding} parameter takes one of the standard python encodings (such as 'utf-8'). See the \emph{details} and \emph{references} link for more information (in this class it applies only to the \emph{Full_process} function)}
+\item{\code{decoding}}{either NULL or a character string. This parameter has no effect and is kept so that existing code continues to work (it applied only to Python 2)}
 }
 \if{html}{\out{</div>}}
 }

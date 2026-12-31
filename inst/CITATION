@@ -14,8 +14,8 @@ bibentry(
 
 bibentry(
   bibtype = "Manual",
-  title   = "{fuzzywuzzy}: Fuzzy String Matching in Python",
+  title   = "{thefuzz}: Fuzzy String Matching in Python",
   author  = person("SeatGeek", "Inc"),
   year    = "2014",
-  url     = "https://github.com/seatgeek/fuzzywuzzy"
+  url     = "https://github.com/seatgeek/thefuzz"
 )

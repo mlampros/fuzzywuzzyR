@@ -13,8 +13,6 @@ Fuzzy extraction from a sequence
 Fuzzy extraction from a sequence
 }
 \details{
-the \emph{decoding} parameter is useful in case of non-ascii character strings. If this parameter is not NULL then the \emph{force_ascii} parameter (if applicable) is internally set to FALSE. Decoding applies only to python 2 configurations, as in python 3 character strings are decoded to unicode by default.
-
 the \emph{Extract} method selects the best match of a character string vector. It returns a list with the match and it's score.
 
 the \emph{ExtractBests} method returns a list of the best matches for a sequence of character strings.
@@ -116,7 +114,7 @@ try({
 }, silent=TRUE)
 }
 \references{
-https://github.com/seatgeek/fuzzywuzzy/blob/master/fuzzywuzzy/process.py, https://docs.python.org/3/library/codecs.html#standard-encodings
+https://github.com/seatgeek/thefuzz/blob/master/thefuzz/process.py
 }
 \section{Methods}{
 \subsection{Public methods}{
@@ -141,7 +139,7 @@ https://github.com/seatgeek/fuzzywuzzy/blob/master/fuzzywuzzy/process.py, https:
 \subsection{Arguments}{
 \if{html}{\out{<div class="arguments">}}
 \describe{
-\item{\code{decoding}}{either NULL or a character string. If not NULL then the \emph{decoding} parameter takes one of the standard python encodings (such as 'utf-8'). See the \emph{details} and \emph{references} link for more information.}
+\item{\code{decoding}}{either NULL or a character string. This parameter has no effect and is kept so that existing code continues to work (it applied only to Python 2)}
 }
 \if{html}{\out{</div>}}
 }

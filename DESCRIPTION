@@ -1,18 +1,18 @@
 Package: fuzzywuzzyR
 Type: Package
 Title: Fuzzy String Matching
-Version: 1.0.6
-Date: 2025-09-03
+Version: 1.1.0
+Date: 2026-12-31
 Authors@R: c( person(given = "Lampros", family = "Mouselimis", email = "mouselimislampros@gmail.com", role = c("aut", "cre"), comment = c(ORCID = "https://orcid.org/0000-0002-8024-1546")), person("SeatGeek", "Inc", role = "cph"))
 BugReports: https://github.com/mlampros/fuzzywuzzyR/issues
-URL: https://github.com/mlampros/fuzzywuzzyR
-Description: Fuzzy string matching implementation of the 'fuzzywuzzy' <https://github.com/seatgeek/fuzzywuzzy> 'python' package. It uses the Levenshtein Distance <https://en.wikipedia.org/wiki/Levenshtein_distance> to calculate the differences between sequences. 
+URL: https://github.com/mlampros/fuzzywuzzyR, https://mlampros.github.io/fuzzywuzzyR/
+Description: Fuzzy string matching implementation of the 'thefuzz' <https://github.com/seatgeek/thefuzz> 'python' package (previously 'fuzzywuzzy'). It uses the Levenshtein Distance <https://en.wikipedia.org/wiki/Levenshtein_distance> to calculate the differences between sequences. 
 License: GPL-2
-SystemRequirements: Python (>= 3.8), difflib, fuzzywuzzy ( >=0.15.0 ), python-Levenshtein ( >=0.12.0 ). Detailed installation instructions can be found in the README file.
+SystemRequirements: Python (>= 3.8), thefuzz. If no Python configuration is selected, then 'reticulate' installs both automatically (see the README file).
 Depends:
-    R(>= 3.2.3)
+    R(>= 3.5.0)
 Imports:
-    reticulate, 
+    reticulate (>= 1.41.0),
     R6
 Suggests:
     testthat,

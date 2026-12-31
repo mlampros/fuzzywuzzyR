@@ -18,7 +18,6 @@ st2 = "New York Jets"
 
 #............................
 # non-ascii character strings     [ https://github.com/mlampros/fuzzywuzzyR/issues/3 ]
-# tests begin from line 1745      [ excluded the 'SequenceMatcher()' and 'GetCloseMatches()', which belong to the 'difflib' python package and character strings do not need to be encoded ]
 #............................
 
 one_word = "一个词"

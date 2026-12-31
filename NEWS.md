@@ -1,4 +1,17 @@
 
+## fuzzywuzzyR 1.1.0
+
+* The package uses the Python package *thefuzz*, the successor of *fuzzywuzzy*, which is not maintained any more. **Scores can change**, because *thefuzz* computes them with the *rapidfuzz* Python package:
+    * *Partial_ratio*, *Partial_token_sort_ratio* and *Partial_token_set_ratio* find the best matching part of the longer string more reliably, therefore many scores are higher. *WRATIO* and *UWRATIO* (and the methods of the *FuzzExtract* class, which use *WRATIO* by default) are based on them.
+    * *Full_process* now replaces also an underscore with a space, which affects all scores that use it.
+    * *Ratio* and the *SequenceMatcher* class give the same results as before.
+* *Dedupe* now returns a character vector also if it removes duplicates (previously it returned a Python object).
+* Python and *thefuzz* don't have to be installed beforehand: if no Python configuration is selected, then *reticulate* installs them in a temporary environment the first time that they are used. This requires *reticulate* (>= 1.41.0). An existing Python configuration is used as before, and must include *thefuzz*.
+* The modules are now also found if Python was not started before loading the package (previously this gave the error 'attempt to apply non-function'). I removed the corresponding startup message.
+* The *decoding* parameter has no effect any more. It applied only to Python 2, and with recent versions of *reticulate* it gave an error.
+* *check_availability()* returns FALSE if a Python module is missing (previously it returned TRUE).
+
+
 ## fuzzywuzzyR 1.0.6
 
 * I re-generated the documentation as requested from the CRAN Team. Moreover, I modified the README.md file by removing Python 2 and also the installation instructions for Mac OSX and Windows which were outdated. Users of the `fuzzywuzzyR` package will find the required information for the Python configuration in the [reticulate](https://github.com/rstudio/reticulate) Github repository.

@@ -8,34 +8,17 @@ FUZZ <- NULL; DIFFLIB <- NULL; EXTRACT <- NULL; UTILS <- NULL; BUILTINS <- NULL;
 
 .onLoad <- function(libname, pkgname) {
 
-  try({
-    if (reticulate::py_available(initialize = FALSE)) {
+  # the python packages that 'reticulate' installs in a temporary environment, if the user has not selected a python configuration
+  reticulate::py_require("thefuzz")
 
-      try({
-        BUILTINS <<- reticulate::import_builtins(convert = FALSE)                      # 'buildins' are used in non-ascii languages (see issue https://github.com/mlampros/fuzzywuzzyR/issues/3) where the R-function accepts a python object as input [ convert = FALSE ]
-      }, silent=TRUE)
+  # delay load the modules ( python will only be started when they are accessed via $ )
+  BUILTINS <<- reticulate::import("builtins", delay_load = TRUE)
 
-      try({
-        FUZZ <<- reticulate::import("fuzzywuzzy.fuzz", delay_load = TRUE)              # delay load foo module ( will only be loaded when accessed via $ )
-      }, silent=TRUE)
+  FUZZ <<- reticulate::import("thefuzz.fuzz", delay_load = TRUE)
 
-      try({
-        UTILS <<- reticulate::import("fuzzywuzzy.utils", delay_load = TRUE)
-      }, silent=TRUE)
+  UTILS <<- reticulate::import("thefuzz.utils", delay_load = TRUE)
 
-      try({
-        DIFFLIB <<- reticulate::import("difflib", delay_load = TRUE)
-      }, silent=TRUE)
+  EXTRACT <<- reticulate::import("thefuzz.process", delay_load = TRUE)
 
-      try({
-        EXTRACT <<- reticulate::import("fuzzywuzzy.process", delay_load = TRUE)
-      }, silent=TRUE)
-    }
-  }, silent=TRUE)
+  DIFFLIB <<- reticulate::import("difflib", delay_load = TRUE)
 }
-
-
-.onAttach <- function(libname, pkgname) {
-  packageStartupMessage("If the 'fuzzywuzzyR' package gives the following error: 'attempt to apply non-function' then make sure to open a new R session and run 'reticulate::py_config()' before loading the package!")
-}
-
